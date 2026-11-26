@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biyahe Blitz: Ultimate Edition</title>
+<script src="https://jsdelivr.net"></script>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --card: #0f172a; --border: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #10b981; --warn: #f59e0b;
+    --danger: #ef4444; --land: #172536; --land-stroke: #2d435e; --road: #475569;
+  }
+  body.light-mode {
+    --bg: #f1f5f9; --panel: #ffffff; --card: #f8fafc; --border: #cbd5e1;
+    --text: #0f172a; --muted: #475569; --accent: #059669; --warn: #d97706;
+    --danger: #dc2626; --land: #dbeafe; --land-stroke: #93c5fd; --road: #94a3b8;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; transition: 0.3s; }
+  #sidebar { width: 360px; background: var(--panel); padding: 14px; display: flex; flex-direction: column; gap: 8px; border-right: 2px solid var(--border); overflow-y: auto; z-index: 5; }
+  .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .header h1 { margin: 0; font-size: 1.25rem; color: var(--accent); }
+  .pill-group { display: flex; gap: 4px; }
+  .btn-pill { flex: 1; padding: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 6px; cursor: pointer; font-size: 0.75rem; font-weight: 600; }
+  .btn-pill.active, .btn-pill:hover { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  .card { background: var(--card); padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
+  .booking-box { background: rgba(16,185,129,0.12); border: 1px solid var(--accent); text-align: center; }
+  .player-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; border-radius: 6px; margin-bottom: 4px; font-size: 0.84rem; border: 1px solid transparent; }
+  .player-row.active-turn { background: rgba(16, 185, 129, 0.18); border-color: var(--accent); }
+  .car-dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; }
+  .route-btn { width: 100%; padding: 9px 11px; margin: 4px 0; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.86rem; }
+  .route-btn:hover { background: var(--accent); color: #fff; }
+  .badge { background: rgba(0,0,0,0.25); padding: 2px 7px; border-radius: 10px; font-size: 0.75rem; color: #38bdf8; }
+  .btn-rb { width: 100%; padding: 8px; background: var(--danger); color: #fff; border: none; border-radius: 7px; font-weight: bold; cursor: pointer; font-size: 0.82rem; margin-top: 4px; }
+  .btn-rb:disabled { opacity: 0.4; cursor: not-allowed; }
+  #toast { background: var(--card); color: var(--text); padding: 8px; border-radius: 8px; font-size: 0.82rem; text-align: center; border: 1px solid var(--border); border-left: 4px solid var(--warn); min-height: 38px; display: flex; align-items: center; justify-content: center; }
+  #map-wrap { flex: 1; position: relative; background: var(--bg); }
+  svg { width: 100%; height: 100%; user-select: none; }
+  .node-circle { cursor: pointer; }
+  .reachable-ring { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4; animation: spin 6s linear infinite; pointer-events: none; }
+  .goal-ring { fill: none; stroke: #38bdf8; stroke-width: 3; animation: pulse 1.5s infinite; pointer-events: none; }
+  @keyframes spin { 100% { transform: rotate(360deg); } }
+  @keyframes pulse { 0%,100% { r: 15; opacity: 1; } 50% { r: 22; opacity: 0.3; } }
+  .toy-car { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none; }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(9, 13, 22, 0.85); align-items: center; justify-content: center; z-index: 30; }
+  .modal-card { background: var(--panel); color: var(--text); padding: 22px; border-radius: 14px; border: 2px solid var(--warn); width: 90%; max-width: 390px; text-align: center; }
+  .data-set { background: var(--card); padding: 12px; border-radius: 8px; font-family: monospace; font-size: 1.15rem; color: #0284c7; margin: 10px 0; border: 1px dashed var(--border); }
+  .txt-input { width: 100%; padding: 9px; font-size: 1rem; text-align: center; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); margin-bottom: 8px; }
+  .btn-submit { width: 100%; padding: 10px; background: var(--warn); color: #fff; font-weight: bold; border: none; border-radius: 8px; font-size: 0.95rem; cursor: pointer; }
+  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+  @media (max-width: 768px) { body { flex-direction: column-reverse; } #sidebar { width: 100%; height: 54vh; border-right: none; border-top: 2px solid var(--border); } #map-wrap { height: 46vh; } }
+</style>
+</head>
+<body>
+<canvas id="confetti-canvas"></canvas>
+<div id="sidebar">
+  <div class="header">
+    <h1>🚕 BYAHE BLITZ</h1>
+    <div style="display:flex; gap:4px;">
+      <button class="btn-pill" id="theme-btn" onclick="toggleTheme()">☀️ Light</button>
+      <button class="btn-pill active" id="btn-2p" onclick="setPlayerCount(2)">2P</button>
+      <button class="btn-pill" id="btn-3p" onclick="setPlayerCount(3)">3P</button>
+    </div>
+  </div>
+  <div class="pill-group">
+    <button class="btn-pill active" id="mode-ai" onclick="setGameMode('AI')">🤖 vs AI</button>
+    <button class="btn-pill" id="mode-local" onclick="setGameMode('LOCAL')">📱 Pass & Play</button>
+    <button class="btn-pill" id="mode-online" onclick="openOnlineModal()">🌐 Online Room</button>
+  </div>
+  <div id="online-status" style="display:none; font-size:0.78rem; background:rgba(2,132,199,0.2); padding:6px; border-radius:6px; text-align:center; border:1px solid #38bdf8;"></div>
+  <div class="card booking-box">
+    <div style="font-size:0.72rem; color:var(--muted); font-weight:bold;">ROUND <span id="round-num">1</span> GRAB BOOKING</div>
+    <div id="booking-lbl" style="font-size:0.98rem; font-weight:bold; margin:3px 0;">Santa Elena ➔ Sipocot</div>
+    <button class="btn-pill" style="width:auto; padding:3px 10px;" onclick="rerollRoute()">🔀 New Route</button>
+  </div>
+  <div class="pill-group">
+    <button class="btn-pill active" id="m0" onclick="setMap(0)">1. Normal</button>
+    <button class="btn-pill" id="m1" onclick="setMap(1)">2. Rush Hr</button>
+    <button class="btn-pill" id="m2" onclick="setMap(2)">3. Typhoon</button>
+  </div>
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+      <span style="font-size:0.75rem; color:var(--muted); font-weight:bold;">SCOREBOARD (FIRST TO 80 PTS)</span>
+      <button class="btn-pill" style="flex:none; padding:2px 8px;" onclick="openNameModal()">✏️ Edit Names</button>
+    </div>
+    <div id="scoreboard"></div>
+  </div>
+  <div id="toast">Click a glowing town on the map or choose a route below!</div>
+  <div class="card" style="flex:1; display:flex; flex-direction:column;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:0.75rem; color:var(--muted);">LOCATION: <b id="loc-lbl" style="color:var(--accent);">Santa Elena</b></span>
+      <span id="q-counter" style="font-size:0.72rem; color:#0284c7; font-weight:bold;">Deck: 1000 Qs</span>
+    </div>
+    <button id="rb-btn" class="btn-rb" onclick="useRoadblock()">🚧 Place Roadblock Here (1 Left)</button>
+    <div id="routes-box" style="overflow-y:auto; flex:1; margin-top:5px;"></div>
+  </div>
+</div>
+<div id="map-wrap">
+  <svg id="game-svg" viewBox="0 0 850 540">
+    <g id="layer-land"></g><g id="layer-edges"></g><g id="layer-nodes"></g><g id="layer-cars"></g>
+  </svg>
+</div>
+<div id="math-modal" class="modal-bg">
+  <div class="modal-card">
+    <div id="math-qnum" style="font-size:0.78rem; color:var(--warn); font-weight:bold;">🛑 QUESTION #1 OF 1000</div>
+    <h3 id="math-title" style="margin:5px 0;">Find the MEAN</h3>
+    <div class="data-set" id="math-data">4, 8, 6, 10, 7</div>
+    <p id="math-hint" style="font-size:0.78rem; color:var(--muted); margin:0 0 8px 0;"></p>
+    <input type="number" step="any" id="math-ans" class="txt-input" placeholder="Enter your answer..." onkeydown="if(event.key==='Enter')checkMath()">
+    <button class="btn-submit" onclick="checkMath()">Submit Answer (-2m / +2m)</button>
+  </div>
+</div>
+<div id="online-modal" class="modal-bg">
+  <div class="modal-card" style="border-color:#38bdf8;">
+    <h3 style="margin-top:0; color:#38bdf8;">🌐 Online Multiplayer Room</h3>
+    <button id="host-create-btn" class="btn-submit" style="background:#0284c7; margin-bottom:10px;" onclick="initPeerHost()">Create Room (Host)</button>
+    <div style="font-size:0.8rem; color:var(--muted); margin:6px 0;">— OR JOIN A FRIEND —</div>
+    <input type="text" id="join-code-input" class="txt-input" placeholder="Enter Room Code (e.g. BLITZ-482)">
+    <button class="btn-submit" style="background:var(--accent); margin-bottom:8px;" onclick="joinPeerRoom()">Join Room</button>
+    <button class="btn-pill" onclick="document.getElementById('online-modal').style.display='none'">Close</button>
+  </div>
+</div>
+<div id="name-modal" class="modal-bg">
+  <div class="modal-card" style="border-color:var(--accent);">
+    <h3 style="margin-top:0; color:var(--accent);">✏️ Customize Player Names</h3>
+    <div id="name-inputs"></div>
+    <button class="btn-submit" style="background:var(--accent);" onclick="saveNames()">Save Names</button>
+  </div>
+</div>
+<div id="win-modal" class="modal-bg">
+  <div class="modal-card" style="border-color:var(--accent);">
+    <h2 id="win-title" style="margin-top:0; color:var(--accent);">🎉 ROUND WINNER!</h2>
+    <p id="win-desc" style="font-size:0.95rem; line-height:1.5;"></p>
+    <button class="btn-submit" style="background:var(--accent);" onclick="closeWinModal()">Continue Next Round ➡️</button>
+  </div>
+</div>
+<script>
+const nodes = {
+  "Santa Elena":{x:90,y:130,math:false}, "Capalonga":{x:220,y:80,math:true}, "J. Panganiban":{x:350,y:115,math:false},
+  "Paracale":{x:450,y:145,math:true}, "Labo":{x:320,y:255,math:true}, "Vinzons":{x:525,y:215,math:false},
+  "Calaguas":{x:640,y:95,math:true}, "Daet":{x:560,y:300,math:true}, "Talisay":{x:480,y:345,math:false},
+  "San Vicente":{x:400,y:405,math:true}, "Mercedes":{x:660,y:325,math:false}, "Basud":{x:575,y:415,math:false},
+  "Sipocot":{x:745,y:485,math:false}
+};
+const mapVariations = [
+  [["Santa Elena","Labo",15],["Santa Elena","Capalonga",12],["Capalonga","J. Panganiban",14],["J. Panganiban","Paracale",10],["Paracale","Labo",12],["Labo","Vinzons",10],["Labo","Daet",12],["Vinzons","Calaguas",22],["Vinzons","Daet",8],["Daet","Talisay",5],["Talisay","San Vicente",7],["San Vicente","Basud",12],["Daet","Mercedes",8],["Daet","Basud",7],["Mercedes","Basud",10],["Basud","Sipocot",15]],
+  [["Santa Elena","Labo",24],["Santa Elena","Capalonga",10],["Capalonga","J. Panganiban",11],["J. Panganiban","Paracale",9],["Paracale","Vinzons",14],["Labo","Daet",22],["Vinzons","Daet",14],["Daet","Talisay",11],["Talisay","San Vicente",6],["San Vicente","Basud",10],["Daet","Basud",18],["Basud","Sipocot",14]],
+  [["Santa Elena","Labo",14],["Capalonga","Labo",17],["J. Panganiban","Labo",15],["Paracale","Labo",13],["Labo","Talisay",15],["Talisay","Daet",8],["Talisay","San Vicente",7],["San Vicente","Basud",11],["Daet","Basud",9],["Basud","Sipocot",18]]
+];
+let state = {
+  mapIdx: 0, playerCount: 2, mode: 'AI', turn: 0, round: 1,
+  startNode: "Santa Elena", goalNode: "Sipocot", blockedNode: null,
+  players: []
+};
+let questionDeck = [], questionsAsked = 0, correctMathAns = 0, pendingMove = null;
+let peer = null, conns = [], hostConn = null, myPlayerIndex = 0, isOnlineHost = false;
+
+function toggleTheme() {
+  const isLight = document.body.classList.toggle('light-mode');
+  document.getElementById('theme-btn').innerText = isLight ? '🌙 Dark' : '☀️ Light';
+  drawStaticMap();
+}
+
+function buildUniqueQuestionDeck() {
+  const seen = new Set(), deck = [];
+  while (deck.length < 1000) {
+    const cat = deck.length % 5;
+    let title = "", prompt = "", ans = 0, hint = "";
+    if (cat === 0) {
+      const m = Math.floor(Math.random() * 45) + 5, d1 = Math.floor(Math.random() * 6) + 1, d2 = Math.floor(Math.random() * 8) + 2;
+      const arr = [m - d1, m - d2, m, m + d1, m + d2].sort(() => Math.random() - 0.5);
+      title = "Find the MEAN"; prompt = arr.join(", "); ans = m; hint = "Sum of all 5 numbers ÷ 5";
+    } else if (cat === 1) {
+      const len = Math.random() > 0.5 ? 5 : 7;
+      const arr = Array.from({length: len}, () => Math.floor(Math.random() * 80) + 3);
+      const s = [...arr].sort((a, b) => a - b);
+      title = "Find the MEDIAN"; prompt = arr.join(", "); ans = s[Math.floor(len / 2)]; hint = "Arrange from lowest to highest, pick the middle number.";
+    } else if (cat === 2) {
+      const mode = Math.floor(Math.random() * 60) + 4;
+      let oth = []; while (oth.length < 3) { let r = Math.floor(Math.random() * 70) + 2; if (r !== mode && !oth.includes(r)) oth.push(r); }
+      const arr = [mode, mode, mode, ...oth].sort(() => Math.random() - 0.5);
+      title = "Find the MODE"; prompt = arr.join(", "); ans = mode; hint = "The number that appears most frequently.";
+    } else if (cat === 3) {
+      const arr = Array.from({length: 6}, () => Math.floor(Math.random() * 90) + 5);
+      title = "Find the RANGE"; prompt = arr.join(", "); ans = Math.max(...arr) - Math.min(...arr); hint = "Highest Value − Lowest Value";
+    } else {
+      const x = Math.floor(Math.random() * 25) + 2, a = Math.floor(Math.random() * 8) + 2, b = Math.floor(Math.random() * 35) + 3;
+      title = "Solve for X"; prompt = `${a}x + ${b} = ${a * x + b}`; ans = x; hint = `Subtract ${b}, then divide by ${a}.`;
+    }
+    const key = `${title}:${prompt}`;
+    if (!seen.has(key)) { seen.add(key); deck.push({ title, prompt, ans, hint }); }
+  }
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  return deck;
+}
+
+function getShortestPath(start, goal) {
+  let queue = [[start, [start]]], visited = new Set([start]);
+  while (queue.length > 0) {
+    let [curr, path] = queue.shift();
+    if (curr === goal) return path;
+    getAvailableRoutes(curr, true).forEach(r => {
+      if (!visited.has(r.dest)) { visited.add(r.dest); queue.push([r.dest, [...path, r.dest]]); }
+    });
+  }
+  return [start];
+}
+
+function pickDynamicRoute() {
+  const keys = Object.keys(nodes);
+  for (let i = 0; i < 60; i++) {
+    let s = keys[Math.floor(Math.random() * keys.length)], g = keys[Math.floor(Math.random() * keys.length)];
+    if (s !== g && getShortestPath(s, g).length >= 4) { state.startNode = s; state.goalNode = g; return; }
+  }
+  state.startNode = "Santa Elena"; state.goalNode = "Sipocot";
+}
+function initGame() {
+  if (questionDeck.length === 0) { questionDeck = buildUniqueQuestionDeck(); questionsAsked = 0; }
+  const defs = [
+    { name: "Player 1", color: "#ef4444", roof: "#fca5a5", ox: -14, oy: -12, isAI: false },
+    { name: state.mode === 'AI' ? "AI Grab 2" : "Player 2", color: "#3b82f6", roof: "#93c5fd", ox: 14, oy: -12, isAI: state.mode === 'AI' },
+    { name: state.mode === 'AI' ? "AI Grab 3" : "Player 3", color: "#eab308", roof: "#fef08a", ox: 0, oy: 14, isAI: state.mode === 'AI' }
+  ];
+  state.players = defs.slice(0, state.playerCount).map(d => ({ ...d, pos: state.startNode, time: 0, pts: 0, rb: 1 }));
+  state.blockedNode = null; state.turn = 0;
+  drawStaticMap(); createCarElements(); updateUI();
+}
+
+function setPlayerCount(c) {
+  state.playerCount = c;
+  document.getElementById('btn-2p').classList.toggle('active', c === 2);
+  document.getElementById('btn-3p').classList.toggle('active', c === 3);
+  initGame(); syncOnline();
+}
+
+function setGameMode(m) {
+  state.mode = m;
+  ['ai','local','online'].forEach(x => document.getElementById('mode-'+x).classList.remove('active'));
+  document.getElementById('mode-'+m.toLowerCase()).classList.add('active');
+  if (m !== 'ONLINE') document.getElementById('online-status').style.display = 'none';
+  initGame();
+}
+
+function setMap(idx) {
+  state.mapIdx = idx;
+  [0, 1, 2].forEach(i => document.getElementById('m'+i).classList.toggle('active', i === idx));
+  pickDynamicRoute();
+  state.players.forEach(p => { p.pos = state.startNode; p.time = 0; p.rb = 1; });
+  state.blockedNode = null; state.turn = 0;
+  drawStaticMap(); updateUI(); syncOnline();
+}
+
+function rerollRoute() {
+  pickDynamicRoute();
+  state.players.forEach(p => { p.pos = state.startNode; p.time = 0; p.rb = 1; });
+  state.blockedNode = null; state.turn = 0;
+  drawStaticMap(); updateUI(); syncOnline();
+  showToast(`New Booking: ${state.startNode} ➔ ${state.goalNode}`);
+}
+
+function showToast(m, c = "var(--warn)") {
+  const t = document.getElementById("toast"); t.innerHTML = m; t.style.borderLeftColor = c;
+}
+
+function drawStaticMap() {
+  const landCol = getComputedStyle(document.body).getPropertyValue('--land').trim();
+  const strokeCol = getComputedStyle(document.body).getPropertyValue('--land-stroke').trim();
+  const roadCol = getComputedStyle(document.body).getPropertyValue('--road').trim();
+  const cardCol = getComputedStyle(document.body).getPropertyValue('--card').trim();
+  document.getElementById("layer-land").innerHTML = `
+    <path d="M 50,110 L 230,45 L 480,115 L 690,305 L 790,515 L 540,490 L 350,420 L 270,275 Z" fill="${landCol}" stroke="${strokeCol}" stroke-width="4" stroke-linejoin="round"/>
+    <ellipse cx="640" cy="95" rx="35" ry="18" fill="${landCol}" stroke="${strokeCol}" stroke-width="3"/>
+    <text x="160" y="360" fill="${strokeCol}" font-size="22" font-weight="bold" letter-spacing="3">CAMARINES NORTE</text>
+  `;
+  const e = document.getElementById("layer-edges"); e.innerHTML = "";
+  mapVariations[state.mapIdx].forEach(([a, b, w]) => {
+    const n1 = nodes[a], n2 = nodes[b], mx = (n1.x + n2.x)/2, my = (n1.y + n2.y)/2;
+    const isBlocked = (a === state.blockedNode || b === state.blockedNode);
+    e.innerHTML += `
+      <line x1="${n1.x}" y1="${n1.y}" x2="${n2.x}" y2="${n2.y}" stroke="${isBlocked ? '#ef4444' : roadCol}" stroke-width="6" stroke-linecap="round"/>
+      <line x1="${n1.x}" y1="${n1.y}" x2="${n2.x}" y2="${n2.y}" stroke="${isBlocked ? '#fca5a5' : '#f59e0b'}" stroke-width="2" stroke-dasharray="6,6"/>
+      <rect x="${mx-13}" y="${my-9}" width="26" height="18" rx="5" fill="${cardCol}" stroke="${strokeCol}"/>
+      <text x="${mx}" y="${my+4}" fill="#0284c7" font-size="11" text-anchor="middle" font-weight="bold">${w}m</text>
+    `;
+  });
+}
+
+function createCarElements() {
+  const c = document.getElementById("layer-cars"); c.innerHTML = "";
+  state.players.forEach((p, i) => {
+    const n = nodes[p.pos];
+    c.innerHTML += `<g id="car-${i}" class="toy-car" transform="translate(${n.x+p.ox},${n.y+p.oy})">
+      <rect x="-12" y="-7" width="24" height="14" rx="4" fill="${p.color}" stroke="#fff" stroke-width="1.5"/>
+      <rect x="-5" y="-5" width="11" height="10" rx="2" fill="${p.roof}"/><rect x="3" y="-4" width="4" height="8" fill="#1e293b"/>
+      <circle cx="11" cy="-4" r="1.5" fill="#fef08a"/><circle cx="11" cy="4" r="1.5" fill="#fef08a"/>
+    </g>`;
+  });
+}
+
+function getAvailableRoutes(pos, ignoreBlock = false) {
+  const l = [];
+  mapVariations[state.mapIdx].forEach(([a, b, w]) => {
+    let dest = (a === pos) ? b : ((b === pos) ? a : null);
+    if (dest && (ignoreBlock || dest !== state.blockedNode)) l.push({ dest, weight: w });
+  });
+  return l;
+}
+
+function updateUI() {
+  const activeP = state.players[state.turn];
+  const isMyTurn = (state.mode !== 'ONLINE') || (state.turn === myPlayerIndex);
+  const routes = isMyTurn && !activeP.isAI ? getAvailableRoutes(activeP.pos) : [];
+  const reach = routes.map(r => r.dest);
+  const textCol = getComputedStyle(document.body).getPropertyValue('--text').trim();
+
+  const nl = document.getElementById("layer-nodes"); nl.innerHTML = "";
+  Object.keys(nodes).forEach(k => {
+    const n = nodes[k], isR = reach.includes(k);
+    const fill = k === state.goalNode ? "#10b981" : (k === state.blockedNode ? "#ef4444" : (n.math ? "#f59e0b" : "#cbd5e1"));
+    let ring = isR ? `<circle cx="${n.x}" cy="${n.y}" r="18" class="reachable-ring" style="transform-origin:${n.x}px ${n.y}px;"/>` : "";
+    let gRing = (k === state.goalNode) ? `<circle cx="${n.x}" cy="${n.y}" r="16" class="goal-ring"/>` : "";
+    let clk = isR ? `onclick="clickNode('${k}')"` : "";
+    let tag = k === state.goalNode ? " 🏁" : (k === state.blockedNode ? " 🚧" : (n.math ? " 📊" : ""));
+    nl.innerHTML += `${gRing}${ring}<circle cx="${n.x}" cy="${n.y}" r="11" fill="${fill}" stroke="#0f172a" stroke-width="2" class="node-circle" ${clk}/><text x="${n.x}" y="${n.y-16}" fill="${textCol}" font-size="11" text-anchor="middle" font-weight="bold">${k}${tag}</text>`;
+  });
+
+  if (document.querySelectorAll('.toy-car').length !== state.players.length) createCarElements();
+  state.players.forEach((p, i) => {
+    const n = nodes[p.pos], el = document.getElementById(`car-${i}`);
+    if (el) el.setAttribute("transform", `translate(${n.x+p.ox},${n.y+p.oy})`);
+  });
+
+  document.getElementById("round-num").innerText = state.round;
+  document.getElementById("booking-lbl").innerText = `${state.startNode} ➔ ${state.goalNode}`;
+  document.getElementById("scoreboard").innerHTML = state.players.map((p, i) => `
+    <div class="player-row ${i === state.turn ? 'active-turn' : ''}">
+      <div><span class="car-dot" style="background:${p.color}"></span><b>${p.name}</b> ${i === state.turn ? '◀' : ''}</div>
+      <div><b>${p.pts}</b>/80 pts <span style="color:var(--muted)">(${p.time}m)</span></div>
+    </div>
+  `).join("");
+
+  document.getElementById("loc-lbl").innerText = activeP.pos;
+  document.getElementById("q-counter").innerText = `Deck: ${questionDeck.length} Qs`;
+  const rbBtn = document.getElementById("rb-btn");
+  rbBtn.innerText = `🚧 Place Roadblock Here (${activeP.rb} Left)`;
+  rbBtn.disabled = !isMyTurn || activeP.isAI || activeP.rb <= 0 || activeP.pos === state.startNode || activeP.pos === state.goalNode;
+
+  const rb = document.getElementById("routes-box"); rb.innerHTML = "";
+  if (!isMyTurn) { rb.innerHTML = `<div style="text-align:center;color:var(--muted);padding:15px;">Waiting for ${activeP.name}...</div>`; }
+  routes.forEach(r => {
+    const b = document.createElement("button"); b.className = "route-btn";
+    b.innerHTML = `<span>🚗 Drive to ${r.dest}</span> <span class="badge">+${r.weight}m</span>`;
+    b.onclick = () => initiateMove(r.dest, r.weight);
+    rb.appendChild(b);
+  });
+
+  if (activeP.isAI && state.mode === 'AI') setTimeout(aiTakeTurn, 900);
+}
+
+function clickNode(d) {
+  const f = getAvailableRoutes(state.players[state.turn].pos).find(r => r.dest === d);
+  if (f) initiateMove(f.dest, f.weight);
+}
+
+function useRoadblock() {
+  const p = state.players[state.turn];
+  if (p.rb <= 0) return;
+  if (state.mode === 'ONLINE' && !isOnlineHost) { hostConn.send({ type: 'ROADBLOCK' }); return; }
+  p.rb--; state.blockedNode = p.pos;
+  showToast(`🚧 ${p.name} placed a Roadblock at ${p.pos}!`, "var(--danger)");
+  drawStaticMap(); updateUI(); syncOnline();
+}
+
+function initiateMove(dest, w) {
+  if (nodes[dest].math) {
+    pendingMove = { dest, weight: w };
+    if (questionDeck.length === 0) { questionDeck = buildUniqueQuestionDeck(); questionsAsked = 0; }
+    questionsAsked++; const q = questionDeck.pop(); correctMathAns = q.ans;
+    document.getElementById("math-qnum").innerText = `🛑 QUESTION #${questionsAsked} OF 1000`;
+    document.getElementById("math-title").innerText = q.title;
+    document.getElementById("math-data").innerText = q.prompt;
+    document.getElementById("math-hint").innerText = q.hint;
+    document.getElementById("math-ans").value = "";
+    document.getElementById("math-modal").style.display = "flex";
+    setTimeout(() => document.getElementById("math-ans").focus(), 100);
+  } else sendOrCompleteMove(dest, w);
+}
+
+function checkMath() {
+  const raw = document.getElementById("math-ans").value.trim(); if (raw === "") return;
+  const ok = Math.abs(parseFloat(raw) - correctMathAns) < 0.01;
+  document.getElementById("math-modal").style.display = "none";
+  const bonus = ok ? -2 : 2;
+  showToast(ok ? `✅ Correct (${correctMathAns})! Shortcut (-2m)` : `❌ Wrong! Answer: ${correctMathAns}. Traffic (+2m)`, ok ? "var(--accent)" : "var(--danger)");
+  sendOrCompleteMove(pendingMove.dest, Math.max(1, pendingMove.weight + bonus));
+}
+
+function sendOrCompleteMove(d, w) {
+  if (state.mode === 'ONLINE' && !isOnlineHost) { hostConn.send({ type: 'MOVE', dest: d, weight: w }); return; }
+  completeMove(d, w);
+}
+
+function completeMove(dest, w) {
+  const p = state.players[state.turn];
+  p.pos = dest; p.time += w;
+  if (state.blockedNode && dest !== state.blockedNode) state.blockedNode = null;
+
+  state.players.forEach((other, idx) => {
+    if (idx !== state.turn && other.pos === dest && dest !== state.startNode && dest !== state.goalNode) {
+      other.time += 2;
+      showToast(`💥 TRAFFIC BUMP! ${p.name} bumped ${other.name} (+2m penalty)!`, "var(--danger)");
+    }
+  });
+
+  if (dest === state.goalNode) {
+    p.pts += 10;
+    state.players.forEach((o, idx) => { if (idx !== state.turn) o.pts += 3; });
+    launchConfetti();
+    const isChamp = p.pts >= 80;
+    document.getElementById("win-title").innerText = isChamp ? `🏆 CHAMPION: ${p.name}!` : `🎉 ${p.name} WON ROUND ${state.round}!`;
+    document.getElementById("win-desc").innerText = isChamp
+      ? `${p.name} reached ${p.pts} points and won the tournament! Scores will reset for a new match.`
+      : `${p.name} arrived first at ${state.goalNode} (+10 pts)! Other players get +3 pts.`;
+    document.getElementById("win-modal").style.display = "flex";
+    if (isChamp) state.players.forEach(pl => pl.pts = 0);
+    state.round++; pickDynamicRoute();
+    state.players.forEach(pl => { pl.pos = state.startNode; pl.time = 0; pl.rb = 1; });
+    state.blockedNode = null; state.turn = 0;
+  } else state.turn = (state.turn + 1) % state.playerCount;
+  drawStaticMap(); updateUI(); syncOnline();
+}
+
+function closeWinModal() { document.getElementById("win-modal").style.display = "none"; }
+
+function aiTakeTurn() {
+  const ai = state.players[state.turn]; if (!ai || !ai.isAI) return;
+  if (ai.rb > 0 && ai.pos !== state.startNode && Math.random() < 0.35) { ai.rb--; state.blockedNode = ai.pos; drawStaticMap(); }
+  const path = getShortestPath(ai.pos, state.goalNode);
+  const routes = getAvailableRoutes(ai.pos);
+  if (routes.length === 0) { state.turn = (state.turn + 1) % state.playerCount; updateUI(); return; }
+  let nextStep = routes.find(r => r.dest === path[1]) || routes[0];
+  let w = nextStep.weight + (nodes[nextStep.dest].math ? (Math.random() < 0.7 ? -2 : 2) : 0);
+  completeMove(nextStep.dest, Math.max(1, w));
+}
+
+function openNameModal() {
+  document.getElementById("name-inputs").innerHTML = state.players.map((p, i) => `<input id="pname-${i}" class="txt-input" value="${p.name}">`).join("");
+  document.getElementById("name-modal").style.display = "flex";
+}
+
+function saveNames() {
+  state.players.forEach((p, i) => { const v = document.getElementById(`pname-${i}`).value.trim(); if (v) p.name = v; });
+  document.getElementById("name-modal").style.display = "none";
+  updateUI(); syncOnline();
+}
+
+function openOnlineModal() { document.getElementById("online-modal").style.display = "flex"; }
+
+let roomChannel = null, onlineRoomCode = "", connectedGuests = 0;
+
+function sendRoomSignal(payload) {
+  const packet = { ...payload, room: onlineRoomCode, _ts: Date.now() + Math.random() };
+  if (roomChannel) {
+    try { roomChannel.postMessage(packet); } catch (e) {}
+  }
+  try { localStorage.setItem('biyahe_blitz_signal', JSON.stringify(packet)); } catch (e) {}
+}
+
+function handleRoomSignal(d) {
+  if (!d || d.room !== onlineRoomCode) return;
+
+  if (isOnlineHost) {
+    if (d.type === 'JOIN_REQ') {
+      connectedGuests++;
+      const assignedIdx = Math.min(connectedGuests, state.playerCount - 1);
+      sendRoomSignal({ type: 'WELCOME', targetId: d.clientId, idx: assignedIdx, state });
+      showToast(`👋 ${state.players[assignedIdx].name} joined room ${onlineRoomCode}!`, "var(--accent)");
+    }
+    if (d.type === 'MOVE') completeMove(d.dest, d.weight);
+    if (d.type === 'ROADBLOCK') useRoadblock();
+  } else {
+    if (d.type === 'WELCOME' && d.targetId === window._myBlitzClientId) {
+      clearTimeout(window._joinTimeout);
+      isOnlineHost = false;
+      myPlayerIndex = d.idx;
+      state = d.state;
+      document.getElementById("online-modal").style.display = "none";
+      const st = document.getElementById("online-status");
+      st.style.display = "block";
+      st.innerHTML = `🌐 CONNECTED TO <b>${onlineRoomCode}</b> as ${state.players[myPlayerIndex].name}`;
+      drawStaticMap();
+      updateUI();
+    }
+    if (d.type === 'SYNC') {
+      state = d.state;
+      drawStaticMap();
+      updateUI();
+    }
+  }
+}
+
+window.addEventListener('storage', (e) => {
+  if (e.key === 'biyahe_blitz_signal' && e.newValue) {
+    try { handleRoomSignal(JSON.parse(e.newValue)); } catch (err) {}
+  }
+});
+
+function initPeerHost() {
+  const btn = document.getElementById('host-create-btn');
+  onlineRoomCode = "BLITZ-" + Math.floor(100 + Math.random() * 900);
+  connectedGuests = 0;
+
+  if (roomChannel) roomChannel.close();
+  try {
+    roomChannel = new BroadcastChannel(onlineRoomCode);
+    roomChannel.onmessage = (e) => handleRoomSignal(e.data);
+  } catch (e) {}
+
+  isOnlineHost = true;
+  myPlayerIndex = 0;
+  setGameMode('ONLINE');
+
+  btn.innerText = "Create Room (Host)";
+  btn.disabled = false;
+  document.getElementById("online-modal").style.display = "none";
+  const st = document.getElementById("online-status");
+  st.style.display = "block";
+  st.innerHTML = `🌐 HOSTING ROOM: <b>${onlineRoomCode}</b> (Open a 2nd tab & Join!)`;
+  updateUI();
+}
+
+function joinPeerRoom() {
+  const code = document.getElementById("join-code-input").value.trim().toUpperCase();
+  if (!code) { alert("Please enter a valid Room Code (e.g. BLITZ-482)."); return; }
+
+  onlineRoomCode = code;
+  isOnlineHost = false;
+  window._myBlitzClientId = "P-" + Math.floor(Math.random() * 100000);
+
+  if (roomChannel) roomChannel.close();
+  try {
+    roomChannel = new BroadcastChannel(onlineRoomCode);
+    roomChannel.onmessage = (e) => handleRoomSignal(e.data);
+  } catch (e) {}
+
+  clearTimeout(window._joinTimeout);
+  window._joinTimeout = setTimeout(() => {
+    alert(`Room "${onlineRoomCode}" not found. Make sure the Host tab created the room first in the same browser.`);
+  }, 2500);
+
+  sendRoomSignal({ type: 'JOIN_REQ', clientId: window._myBlitzClientId });
+}
+
+function sendOrCompleteMove(d, w) {
+  if (state.mode === 'ONLINE' && !isOnlineHost) {
+    sendRoomSignal({ type: 'MOVE', dest: d, weight: w });
+    return;
+  }
+  completeMove(d, w);
+}
+
+function useRoadblock() {
+  const p = state.players[state.turn];
+  if (p.rb <= 0) return;
+  if (state.mode === 'ONLINE' && !isOnlineHost) {
+    sendRoomSignal({ type: 'ROADBLOCK' });
+    return;
+  }
+  p.rb--;
+  state.blockedNode = p.pos;
+  showToast(`🚧 ${p.name} blocked ${p.pos}!`, "var(--danger)");
+  drawStaticMap();
+  updateUI();
+  syncOnline();
+}
+
+function syncOnline() {
+  if (state.mode === 'ONLINE' && isOnlineHost) {
+    sendRoomSignal({ type: 'SYNC', state });
+  }
+}
+
+function launchConfetti() {
+  const canvas = document.getElementById('confetti-canvas'), ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  let pieces = Array.from({length: 90}, () => ({
+    x: Math.random() * canvas.width, y: Math.random() * -canvas.height,
+    w: 8, h: 14, c: ['#ef4444','#3b82f6','#10b981','#f59e0b','#a855f7'][Math.floor(Math.random()*5)], vy: Math.random() * 4 + 3
+  }));
+  let frames = 0;
+  function anim() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    pieces.forEach(p => { p.y += p.vy; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.w, p.h); });
+    if (++frames < 110) requestAnimationFrame(anim); else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  anim();
+}
+
+initGame();
+</script>
+</body>
+</html>
