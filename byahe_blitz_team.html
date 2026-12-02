@@ -81,7 +81,7 @@
   </div>
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-      <span style="font-size:0.75rem; color:var(--muted); font-weight:bold;">SCOREBOARD (FIRST TO 80 PTS)</span>
+      <span style="font-size:0.75rem; color:var(--muted); font-weight:bold;">SCOREBOARD (FIRST TO 30 PTS)</span>
       <button class="btn-pill" style="flex:none; padding:2px 8px;" onclick="openNameModal()">✏️ Edit Names</button>
     </div>
     <div id="scoreboard"></div>
@@ -336,7 +336,7 @@ function updateUI() {
   document.getElementById("scoreboard").innerHTML = state.players.map((p, i) => `
     <div class="player-row ${i === state.turn ? 'active-turn' : ''}">
       <div><span class="car-dot" style="background:${p.color}"></span><b>${p.name}</b> ${i === state.turn ? '◀' : ''}</div>
-      <div><b>${p.pts}</b>/80 pts <span style="color:var(--muted)">(${p.time}m)</span></div>
+      <div><b>${p.pts}</b>/30 pts <span style="color:var(--muted)">(${p.time}m)</span></div>
     </div>
   `).join("");
 
@@ -417,7 +417,7 @@ function completeMove(dest, w) {
     p.pts += 10;
     state.players.forEach((o, idx) => { if (idx !== state.turn) o.pts += 3; });
     launchConfetti();
-    const isChamp = p.pts >= 80;
+    const isChamp = p.pts >= 30;
     document.getElementById("win-title").innerText = isChamp ? `🏆 CHAMPION: ${p.name}!` : `🎉 ${p.name} WON ROUND ${state.round}!`;
     document.getElementById("win-desc").innerText = isChamp
       ? `${p.name} reached ${p.pts} points and won the tournament! Scores will reset for a new match.`
